@@ -4,7 +4,7 @@
 
 **Email**: andreabasile97@gmail.com
 
-**Version**: Enter the project version
+**Version**: 1.0
 
 The goal of this project is to implement a 3D-DDPM useful to generate 3D medical images like MRIs and dealing with small sample problem.
 

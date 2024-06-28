@@ -16,4 +16,10 @@ def create_monai_dataset(folder_path, label, extension='.nii.gz', transform=None
 
 
 def create_data_loader(monai_dataset, batch_size=1, shuffle=True, num_workers=8, persistent_workers=True):
-    return DataLoader(monai_dataset, batch_size, shuffle, num_workers, persistent_workers)
+    return DataLoader(
+        dataset=monai_dataset,
+        batch_size=batch_size,
+        shuffle=shuffle,
+        num_workers=num_workers,
+        persistent_workers=persistent_workers
+    )
