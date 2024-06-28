@@ -72,7 +72,7 @@ from generative.inferers import DiffusionInferer
 from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 
 from src.models.ddpm.ddpm import build_diffusion_model
-
+from src.data.data_loader_creator import create_monai_dataset, create_data_loader
 print_config()
 
 # %% [markdown]
@@ -125,14 +125,12 @@ data_transform = Compose(
 train_ds = DecathlonDataset(
     root_dir=root_dir, task="Task01_BrainTumour", transform=data_transform, section="training", download=True
 )
-
-train_loader = DataLoader(train_ds, batch_size=1, shuffle=True, num_workers=8, persistent_workers=True)
-
 val_ds = DecathlonDataset(
     root_dir=root_dir, task="Task01_BrainTumour", transform=data_transform, section="validation", download=True
 )
 
-val_loader = DataLoader(val_ds, batch_size=1, shuffle=False, num_workers=8, persistent_workers=True)
+train_loader = create_data_loader(train_ds, batch_size=1, shuffle=True, num_workers=8, persistent_workers=True)
+val_loader = create_data_loader(val_ds, batch_size=1, shuffle=False, num_workers=8, persistent_workers=True)
 
 
 # %% [markdown]
@@ -194,7 +192,7 @@ optimizer = torch.optim.Adam(params=model.parameters(), lr=5e-5)
 # In this part, we will train the diffusion model to predict the noise added to the images. For this, we are using an MSE loss between the prediction and the original noise. During the training, we are also sampling brain images to evaluate the evolution of the model. In this training, we use Automatic Mixed Precision to save memory and speed up the training.
 
 # %%
-n_epochs = 150
+n_epochs = 1
 val_interval = 25
 epoch_loss_list = []
 val_epoch_loss_list = []
