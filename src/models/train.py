@@ -78,7 +78,7 @@ from src.models.utils import load_config, save_plot, get_save_path, plot_and_sav
 
 print_config()
 
-config = load_config(config_path='src/models/config.yaml')
+config = load_config(config_path='src/config.yaml')
 
 save_path = get_save_path()
 # Accessing 'model' parameters

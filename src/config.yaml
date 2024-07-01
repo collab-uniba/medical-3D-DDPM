@@ -1,3 +1,10 @@
+data:
+  batch_size: 1 
+  shuffle: True
+  num_workers: 8 
+  persistent_workers: True
+
+  
 model:
   spatial_dims: 3
   in_channels: 1
