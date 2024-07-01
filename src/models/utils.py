@@ -3,6 +3,16 @@ import os
 import matplotlib.pyplot as plt
 from datetime import datetime
 
+def flatten_dict(d, parent_key='', sep='_'):
+    """Helper function to flatten nested dictionaries."""
+    items = []
+    for k, v in d.items():
+        new_key = f"{parent_key}{sep}{k}" if parent_key else k
+        if isinstance(v, dict):
+            items.extend(flatten_dict(v, new_key, sep=sep).items())
+        else:
+            items.append((new_key, v))
+    return dict(items)
 
 def load_config(config_path):
     with open(config_path, 'r') as file:

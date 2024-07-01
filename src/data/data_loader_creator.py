@@ -23,3 +23,10 @@ def create_data_loader(monai_dataset, batch_size=1, shuffle=True, num_workers=8,
         num_workers=num_workers,
         persistent_workers=persistent_workers
     )
+
+
+def main(config_path):
+    print('Hi')
+
+if __name__ == '__main__':
+    main()
