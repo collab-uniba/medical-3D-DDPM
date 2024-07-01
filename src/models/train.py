@@ -73,7 +73,33 @@ from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 
 from src.models.ddpm.ddpm import build_diffusion_model
 from src.data.data_loader_creator import create_monai_dataset, create_data_loader
+
+from src.models.utils import load_config, save_plot, get_save_path, plot_and_save_samples
+
 print_config()
+
+config = load_config(config_path='src/models/config.yaml')
+
+save_path = get_save_path()
+# Accessing 'model' parameters
+spatial_dims = config['model']['spatial_dims']
+in_channels = config['model']['in_channels']
+out_channels = config['model']['out_channels']
+num_channels = config['model']['num_channels']
+attention_levels = config['model']['attention_levels']
+num_head_channels = config['model']['num_head_channels']
+num_res_blocks = config['model']['num_res_blocks']
+
+# Accessing 'training' parameters
+num_train_timesteps = config['training']['num_train_timesteps']
+num_inference_steps = config['training']['num_inference_steps']
+schedule = config['training']['schedule']
+beta_start = config['training']['beta_start']
+beta_end = config['training']['beta_end']
+lr = config['training']['lr']
+n_epochs = config['training']['n_epochs']
+val_interval = config['training']['val_interval']
+
 
 # %% [markdown]
 # ## Setup data directory
@@ -85,7 +111,7 @@ print_config()
 # If not specified a temporary directory will be used.
 
 # %%
-directory = os.environ.get("MONAI_DATA_DIRECTORY")
+directory = save_path
 root_dir = tempfile.mkdtemp() if directory is None else directory
 print(root_dir)
 
@@ -156,13 +182,13 @@ plt.show()
 device = torch.device("cuda")
 
 model = build_diffusion_model(
-    spatial_dims=3,
-    in_channels=1,
-    out_channels=1,
-    num_channels=[256, 256, 512],
-    attention_levels=[False, False, True],
-    num_head_channels=[0, 0, 512],
-    num_res_blocks=2,
+    spatial_dims=spatial_dims,
+    in_channels=in_channels,
+    out_channels=out_channels,
+    num_channels=num_channels,
+    attention_levels=attention_levels,
+    num_head_channels=num_head_channels,
+    num_res_blocks=num_res_blocks,
 )
 model.to(device)
 
@@ -171,7 +197,7 @@ model.to(device)
 # Together with our U-net, we need to define the Noise Scheduler for the diffusion model. This scheduler is responsible for defining the amount of noise that should be added in each timestep `t` of the diffusion model's Markov chain. Besides that, it has the operations to perform the reverse process, which will remove the noise of the images (a.k.a. denoising process). In this case, we are using a `DDPMScheduler`. Here we are using 1000 timesteps and a `scaled_linear` profile for the beta values (proposed in [Rombach et al. "High-Resolution Image Synthesis with Latent Diffusion Models"](https://arxiv.org/abs/2112.10752)). This profile had better results than the `linear, proposed in the original DDPM's paper. In `beta_start` and `beta_end`, we define the limits for the beta values. These are important to determine how accentuated is the addition of noise in the image.
 
 # %%
-scheduler = DDPMScheduler(num_train_timesteps=1000, schedule="scaled_linear_beta", beta_start=0.0005, beta_end=0.0195)
+scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
 
 # %%
 plt.plot(scheduler.alphas_cumprod.cpu(), color=(2 / 255, 163 / 255, 163 / 255), linewidth=2)
@@ -184,7 +210,7 @@ plt.ylabel("alpha cumprod")
 # %%
 inferer = DiffusionInferer(scheduler)
 
-optimizer = torch.optim.Adam(params=model.parameters(), lr=5e-5)
+optimizer = torch.optim.Adam(params=model.parameters(), lr=float(lr))
 
 # %% [markdown]
 # ## Model training
@@ -192,8 +218,8 @@ optimizer = torch.optim.Adam(params=model.parameters(), lr=5e-5)
 # In this part, we will train the diffusion model to predict the noise added to the images. For this, we are using an MSE loss between the prediction and the original noise. During the training, we are also sampling brain images to evaluate the evolution of the model. In this training, we use Automatic Mixed Precision to save memory and speed up the training.
 
 # %%
-n_epochs = 1
-val_interval = 25
+n_epochs = n_epochs
+val_interval = val_interval
 epoch_loss_list = []
 val_epoch_loss_list = []
 
@@ -254,38 +280,36 @@ for epoch in range(n_epochs):
         # Sampling image during training
         image = torch.randn((1, 1, 32, 40, 32))
         image = image.to(device)
-        scheduler.set_timesteps(num_inference_steps=1000)
+        scheduler.set_timesteps(num_inference_steps=num_inference_steps)
         with autocast(enabled=True):
             image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
 
-        plt.figure(figsize=(2, 2))
-        plt.imshow(image[0, 0, :, :, 15].cpu(), vmin=0, vmax=1, cmap="gray")
-        plt.tight_layout()
-        plt.axis("off")
-        plt.show()
+        fig, ax = plt.subplots(figsize=(2, 2))
+        ax.imshow(image[0, 0, :, :, 15].cpu(), vmin=0, vmax=1, cmap="gray")
+        ax.axis("off")
+        save_plot(fig, f'sample_epoch_{epoch+1}.png', save_path)
 
 total_time = time.time() - total_start
 print(f"train completed, total time: {total_time}.")
 # %% [markdown]
 # ### Learning curves
 
-# %%
-plt.style.use("seaborn-v0_8")
-plt.title("Learning Curves", fontsize=20)
-plt.plot(np.linspace(1, n_epochs, n_epochs), epoch_loss_list, color="C0", linewidth=2.0, label="Train")
-plt.plot(
+# Learning curves
+fig, ax = plt.subplots()
+ax.set_title("Learning Curves", fontsize=20)
+ax.plot(np.linspace(1, n_epochs, n_epochs), epoch_loss_list, color="C0", linewidth=2.0, label="Train")
+ax.plot(
     np.linspace(val_interval, n_epochs, int(n_epochs / val_interval)),
     val_epoch_loss_list,
     color="C1",
     linewidth=2.0,
     label="Validation",
 )
-plt.yticks(fontsize=12)
-plt.xticks(fontsize=12)
-plt.xlabel("Epochs", fontsize=16)
-plt.ylabel("Loss", fontsize=16)
-plt.legend(prop={"size": 14})
-plt.show()
+ax.set_xlabel("Epochs", fontsize=16)
+ax.set_ylabel("Loss", fontsize=16)
+ax.legend(prop={"size": 14})
+save_plot(fig, 'learning_curves.png', save_path)
+
 
 
 # %% [markdown]
@@ -297,18 +321,17 @@ plt.show()
 model.eval()
 noise = torch.randn((1, 1, 32, 40, 32))
 noise = noise.to(device)
-scheduler.set_timesteps(num_inference_steps=1000)
+scheduler.set_timesteps(num_inference_steps=num_inference_steps)
 image = inferer.sample(input_noise=noise, diffusion_model=model, scheduler=scheduler)
 
 
 # %%
-plt.style.use("default")
+fig, ax = plt.subplots()
 plotting_image_0 = np.concatenate([image[0, 0, :, :, 15].cpu(), np.flipud(image[0, 0, :, 20, :].cpu().T)], axis=1)
 plotting_image_1 = np.concatenate([np.flipud(image[0, 0, 15, :, :].cpu().T), np.zeros((32, 32))], axis=1)
-plt.imshow(np.concatenate([plotting_image_0, plotting_image_1], axis=0), vmin=0, vmax=1, cmap="gray")
-plt.tight_layout()
-plt.axis("off")
-plt.show()
+ax.imshow(np.concatenate([plotting_image_0, plotting_image_1], axis=0), vmin=0, vmax=1, cmap="gray")
+ax.axis("off")
+save_plot(fig, 'final_sample_ddpm.png', save_path)
 
 # %% [markdown]
 # ### Sampling with Denoising Diffusion Implicit Model Scheduler
@@ -317,7 +340,7 @@ plt.show()
 
 # %%
 scheduler_ddim = DDIMScheduler(
-    num_train_timesteps=1000, schedule="scaled_linear_beta", beta_start=0.0005, beta_end=0.0195, clip_sample=False
+    num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end, clip_sample=False
 )
 
 scheduler_ddim.set_timesteps(num_inference_steps=250)
@@ -329,12 +352,10 @@ noise = noise.to(device)
 image = inferer.sample(input_noise=noise, diffusion_model=model, scheduler=scheduler_ddim)
 
 # %%
-plt.style.use("default")
+fig, ax = plt.subplots()
 plotting_image_0 = np.concatenate([image[0, 0, :, :, 15].cpu(), np.flipud(image[0, 0, :, 20, :].cpu().T)], axis=1)
 plotting_image_1 = np.concatenate([np.flipud(image[0, 0, 15, :, :].cpu().T), np.zeros((32, 32))], axis=1)
-plt.imshow(np.concatenate([plotting_image_0, plotting_image_1], axis=0), vmin=0, vmax=1, cmap="gray")
-plt.tight_layout()
-plt.axis("off")
-plt.show()
-
+ax.imshow(np.concatenate([plotting_image_0, plotting_image_1], axis=0), vmin=0, vmax=1, cmap="gray")
+ax.axis("off")
+save_plot(fig, 'final_sample_ddim.png', save_path)
 # %%
