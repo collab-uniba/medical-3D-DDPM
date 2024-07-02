@@ -1,23 +1,11 @@
 import os
-import tempfile
 import time
 
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn.functional as F
-from monai.apps import DecathlonDataset
-from monai.config import print_config
-from monai.data import DataLoader
-from monai.transforms import (
-    EnsureChannelFirstd,
-    CenterSpatialCropd,
-    Compose,
-    Lambdad,
-    LoadImaged,
-    Resized,
-    ScaleIntensityd,
-)
+
 from monai.utils import set_determinism
 from torch.cuda.amp import GradScaler, autocast
 from tqdm import tqdm
@@ -26,9 +14,9 @@ from generative.inferers import DiffusionInferer
 from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 
 from src.models.ddpm.ddpm import build_diffusion_model
-from src.data.data_loader_creator import create_monai_dataset, create_data_loader,load_pickled_dataset
+from src.data.data_loader_creator import create_data_loader,load_pickled_dataset
 
-from src.models.utils import load_config, save_plot, get_save_path, plot_and_save_samples, flatten_dict
+from src.models.utils import load_config, save_plot, get_save_path, flatten_dict
 
 import mlflow
 import mlflow.pytorch
@@ -150,9 +138,16 @@ def sampling(model, scheduler, inferer, num_inference_steps):
 
 
 def main(config_path):
+    
     mlflow.start_run()
     config = load_config(config_path=config_path)
     save_path = get_save_path()
+
+    batch_size = config['data']['batch_size']
+    shuffle_train = config['data']['shuffle']
+    num_workers = config['data']['num_workers']
+    persistent_workers = config['data']['persistent_workers']
+
     model = build_diffusion_model(
         spatial_dims=config['model']['spatial_dims'],
         in_channels=config['model']['in_channels'],
@@ -164,25 +159,11 @@ def main(config_path):
     )
     model.to(device)
 
-
-    ############### START DATA MANAGEMENT PHASE ###################
-    data_transform = Compose(
-        [
-            LoadImaged(keys=["image"]),
-            Lambdad(keys="image", func=lambda x: x[:, :, :, 0]),
-            EnsureChannelFirstd(keys=["image"], channel_dim="no_channel"),
-            ScaleIntensityd(keys=["image"]),
-            CenterSpatialCropd(keys=["image"], roi_size=[160, 240, 256]),
-            Resized(keys=["image"], spatial_size=(32, 40, 32)),
-        ]
-    )
-    
-    train_ds = create_monai_dataset(folder_path='data/raw/bvFTD_T1', label=0, extension='.nii', transform=data_transform)
-    val_ds = create_monai_dataset(folder_path='data/raw/bvFTD_T1', label=0, extension='.nii', transform=data_transform)
-
-    train_loader = create_data_loader(train_ds, batch_size=1, shuffle=True, num_workers=8, persistent_workers=True)
-    val_loader = create_data_loader(val_ds, batch_size=1, shuffle=False, num_workers=8, persistent_workers=True)
-    ############### END DATA MANAGEMENT PHASE ###################
+    train_ds = load_pickled_dataset('data/processed/bvFTD_T1_dataset.pkl')
+    val_ds = load_pickled_dataset('data/processed/bvFTD_T1_dataset.pkl')
+    # Create DataLoaders using the configuration values
+    train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
+    val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
 
 
     scheduler = DDPMScheduler(num_train_timesteps=config['training']['num_train_timesteps'], schedule=config['training']['schedule'], beta_start=config['training']['beta_start'], beta_end=config['training']['beta_end'])

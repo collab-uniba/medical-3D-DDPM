@@ -13,6 +13,7 @@ from monai.transforms import (
     Resized,
     ScaleIntensityd,
 )
+from src.data.utils import remove_fake_channel
 
 def extractor(file_path, extension='.zip'):
     for archive_path in glob(os.path.join(file_path, f'*{extension}')):
@@ -62,18 +63,14 @@ def load_pickled_dataset(file_path):
         dataset = pickle.load(f)
     return dataset
 
-
 def main(config_path):
+
     config = load_config(config_path=config_path)
     
     raw_data_dir = config['data']['raw_data_dir']
     processed_data_dir = config['data']['processed_data_dir']
     dataset_names = config['data']['dataset_names']
     label = config['data']['label']
-    batch_size = config['data']['batch_size']
-    shuffle = config['data']['shuffle']
-    num_workers = config['data']['num_workers']
-    persistent_workers = config['data']['persistent_workers']
     extension = config['data']['extension']
 
     os.makedirs(processed_data_dir, exist_ok=True)
@@ -82,7 +79,7 @@ def main(config_path):
     data_transform = Compose(
         [
             LoadImaged(keys=["image"]),
-            Lambdad(keys="image", func=lambda x: x[:, :, :, 0]),
+            Lambdad(keys="image", func=remove_fake_channel),
             EnsureChannelFirstd(keys=["image"], channel_dim="no_channel"),
             ScaleIntensityd(keys=["image"]),
             CenterSpatialCropd(keys=["image"], roi_size=[160, 240, 256]),
@@ -97,16 +94,7 @@ def main(config_path):
         
         create_monai_dataset(dataset_path, label, extension, transform=data_transform, save_path=save_path)
         print(f"Created dataset for {dataset_name}")
-        
-        # # Load the saved dataset
-        # loaded_dataset = load_pickled_dataset(save_path)
-        # datasets[dataset_name] = loaded_dataset
-        
-        # # Create DataLoader
-        # dataloader = create_data_loader(loaded_dataset, batch_size, shuffle, num_workers, persistent_workers)
-        # dataloaders[dataset_name] = dataloader
-        
-        # print(f"Created DataLoader for {dataset_name}")
+
 
 
 if __name__ == '__main__':
