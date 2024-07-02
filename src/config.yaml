@@ -1,4 +1,9 @@
 data:
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  dataset_names: ['bvFTD_T1', 'HC_T1']
+  extension: ".nii"
+  label: '0'
   batch_size: 1 
   shuffle: True
   num_workers: 8 
