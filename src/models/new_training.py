@@ -26,7 +26,7 @@ from generative.inferers import DiffusionInferer
 from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 
 from src.models.ddpm.ddpm import build_diffusion_model
-from src.data.data_loader_creator import create_monai_dataset, create_data_loader
+from src.data.data_loader_creator import create_monai_dataset, create_data_loader,load_pickled_dataset
 
 from src.models.utils import load_config, save_plot, get_save_path, plot_and_save_samples, flatten_dict
 
@@ -34,6 +34,7 @@ import mlflow
 import mlflow.pytorch
 
 device = torch.device("cuda")
+set_determinism(42)
 
 def training(model, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
     scaler = GradScaler()
@@ -168,20 +169,16 @@ def main(config_path):
     data_transform = Compose(
         [
             LoadImaged(keys=["image"]),
-            Lambdad(keys="image", func=lambda x: x[:, :, :, 1]),
+            Lambdad(keys="image", func=lambda x: x[:, :, :, 0]),
             EnsureChannelFirstd(keys=["image"], channel_dim="no_channel"),
             ScaleIntensityd(keys=["image"]),
-            CenterSpatialCropd(keys=["image"], roi_size=[160, 200, 155]),
+            CenterSpatialCropd(keys=["image"], roi_size=[160, 240, 256]),
             Resized(keys=["image"], spatial_size=(32, 40, 32)),
         ]
     )
-
-    train_ds = DecathlonDataset(
-        root_dir=save_path, task="Task01_BrainTumour", transform=data_transform, section="training", download=True
-    )
-    val_ds = DecathlonDataset(
-        root_dir=save_path, task="Task01_BrainTumour", transform=data_transform, section="validation", download=True
-    )
+    
+    train_ds = create_monai_dataset(folder_path='data/raw/bvFTD_T1', label=0, extension='.nii', transform=data_transform)
+    val_ds = create_monai_dataset(folder_path='data/raw/bvFTD_T1', label=0, extension='.nii', transform=data_transform)
 
     train_loader = create_data_loader(train_ds, batch_size=1, shuffle=True, num_workers=8, persistent_workers=True)
     val_loader = create_data_loader(val_ds, batch_size=1, shuffle=False, num_workers=8, persistent_workers=True)
