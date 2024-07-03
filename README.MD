@@ -16,7 +16,6 @@ The goal of this project is to implement a 3D-DDPM useful to generate 3D medical
 │   ├── processed      <- The final, canonical data sets for modeling.
 │   └── raw            <- The original, immutable data dump.
 ├── docs               <- Directory for documentation.
-├── example            <- Directory for test scripts and src.
 ├── models             <- Trained and serialized models, model predictions, or model summaries.
 ├── notebooks          <- Directory with Jupyter notebooks.
 ├── references         <- Directory containing project references.
@@ -35,5 +34,4 @@ The goal of this project is to implement a 3D-DDPM useful to generate 3D medical
 ├── Makefile           <- Makefile with `make install_requirements` command.
 ├── README.md          <- Project markdown file created.
 ├── requirements.txt   <- Txt file containing all requirements to install in venv.
-├── setup.sh           <- Allows you to configure git and DVC.
 ```

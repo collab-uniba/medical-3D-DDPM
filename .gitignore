@@ -4,3 +4,5 @@ training_*
 mlruns
 output
 *.pyc
+__pycache__/*
+data/processed/*

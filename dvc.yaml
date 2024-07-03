@@ -1,0 +1,15 @@
+stages:
+  data_loader:
+    cmd: python -m src.data.data_loader_creator
+    outs:
+      - data/processed
+
+  train:
+    cmd: python -m src.models.train
+    deps:
+      - data/processed
+    outs:
+      - models/trained_model
+    metrics:
+      - metrics.json:
+          cache: false

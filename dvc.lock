@@ -1,0 +1,10 @@
+schema: '2.0'
+stages:
+  data_loader:
+    cmd: python -m src.data.data_loader_creator
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 170e1c85affaa824f62c17fa7ae1e9b7.dir
+      size: 73396
+      nfiles: 8
