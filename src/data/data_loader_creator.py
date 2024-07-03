@@ -117,6 +117,10 @@ def main(config_path):
     label = config['data']['label']
     extension = config['data']['extension']
 
+    tensor_depth = config['model']['tensor_depth']
+    tensor_height = config['model']['tensor_height']
+    tensor_width = config['model']['tensor_width']
+
     os.makedirs(processed_data_dir, exist_ok=True)
 
     extractor(file_path=raw_data_dir, extension='.zip')
@@ -127,7 +131,7 @@ def main(config_path):
             EnsureChannelFirstd(keys=["image"], channel_dim="no_channel"),
             ScaleIntensityd(keys=["image"]),
             CenterSpatialCropd(keys=["image"], roi_size=[160, 240, 256]),
-            Resized(keys=["image"], spatial_size=(40, 60, 52)),
+            Resized(keys=["image"], spatial_size=(tensor_depth, tensor_height, tensor_width)),
         ]
     )
 

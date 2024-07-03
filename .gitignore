@@ -2,3 +2,5 @@
 *.pyc
 training_*
 mlruns
+output
+*.pyc

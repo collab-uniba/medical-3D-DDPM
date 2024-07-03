@@ -24,7 +24,7 @@ import mlflow.pytorch
 device = torch.device("cuda")
 set_determinism(42)
 
-def training(model, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
+def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
     scaler = GradScaler()
     total_start = time.time()
     epoch_loss_list = []
@@ -85,14 +85,14 @@ def training(model, inferer, train_loader, val_loader, optimizer, scheduler, n_e
             mlflow.log_metric("val_loss", val_epoch_loss / (step + 1), step=epoch)
 
             # Sampling image during training
-            image = torch.randn((1, 1, 32, 40, 32))
+            image = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width))
             image = image.to(device)
             scheduler.set_timesteps(num_inference_steps=num_inference_steps)
             with autocast(enabled=True):
                 image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
 
             fig, ax = plt.subplots(figsize=(2, 2))
-            ax.imshow(image[0, 0, :, :, 15].cpu(), vmin=0, vmax=1, cmap="gray")
+            ax.imshow(image[0, 0, :, 15:, :].cpu(), vmin=0, vmax=1, cmap="gray")
             ax.axis("off")
             save_plot(fig, f'sample_epoch_{epoch+1}.png', save_path)
             mlflow.log_artifact(f'{save_path}/sample_epoch_{epoch+1}.png')
@@ -128,9 +128,9 @@ def training(model, inferer, train_loader, val_loader, optimizer, scheduler, n_e
     )
     return model
 
-def sampling(model, scheduler, inferer, num_inference_steps):
+def sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tensor_height, tensor_width):
     model.eval()
-    noise = torch.randn((1, 1, 32, 40, 32))
+    noise = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width))
     noise = noise.to(device)
     scheduler.set_timesteps(num_inference_steps=num_inference_steps)
     image = inferer.sample(input_noise=noise, diffusion_model=model, scheduler=scheduler)
@@ -147,6 +147,19 @@ def main(config_path):
     shuffle_train = config['data']['shuffle']
     num_workers = config['data']['num_workers']
     persistent_workers = config['data']['persistent_workers']
+
+    tensor_depth = config['model']['tensor_depth']
+    tensor_height = config['model']['tensor_height']
+    tensor_width = config['model']['tensor_width']
+
+    n_epochs=config['training']['n_epochs']
+    num_inference_steps=config['training']['num_inference_steps']
+    val_interval=config['training']['val_interval']
+    num_train_timesteps=config['training']['num_train_timesteps']
+    schedule=config['training']['schedule']
+    beta_start=config['training']['beta_start']
+    beta_end=config['training']['beta_end']
+    lr=config['training']['lr']
 
     model = build_diffusion_model(
         spatial_dims=config['model']['spatial_dims'],
@@ -166,16 +179,16 @@ def main(config_path):
     val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
 
 
-    scheduler = DDPMScheduler(num_train_timesteps=config['training']['num_train_timesteps'], schedule=config['training']['schedule'], beta_start=config['training']['beta_start'], beta_end=config['training']['beta_end'])
+    scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
     inferer = DiffusionInferer(scheduler)
-    optimizer = torch.optim.Adam(params=model.parameters(), lr=float(config['training']['lr']))
+    optimizer = torch.optim.Adam(params=model.parameters(), lr=float(lr))
 
     flat_config = flatten_dict(config)
     mlflow.log_params(flat_config)
 
-    training(model, inferer, train_loader, val_loader, optimizer, scheduler, 
-             n_epochs=config['training']['n_epochs'], val_interval=config['training']['val_interval'], 
-             num_inference_steps=config['training']['num_inference_steps'], save_path=save_path)
+    training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, 
+             n_epochs=n_epochs, val_interval=val_interval, 
+             num_inference_steps=num_inference_steps, save_path=save_path)
     mlflow.end_run()
 
 if __name__ == '__main__':

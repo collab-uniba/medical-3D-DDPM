@@ -18,6 +18,9 @@ model:
   attention_levels: [False, False, True]
   num_head_channels: [0, 0, 512]
   num_res_blocks: 2
+  tensor_depth: 32
+  tensor_height: 40
+  tensor_width: 32
 
 
 training:
