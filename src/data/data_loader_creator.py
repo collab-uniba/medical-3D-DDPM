@@ -15,6 +15,50 @@ from monai.transforms import (
 )
 from src.data.utils import remove_fake_channel
 
+import random
+
+def split_dataset(dataset, train_ratio=0.7, val_ratio=0.15, test_ratio=0.15, seed=None):
+    """
+    Split a MONAI Dataset into train, validation, and test sets.
+
+    Args:
+        dataset (monai.data.Dataset): The MONAI Dataset to split.
+        train_ratio (float): Ratio of data to use for training (default: 0.7).
+        val_ratio (float): Ratio of data to use for validation (default: 0.15).
+        test_ratio (float): Ratio of data to use for testing (default: 0.15).
+        seed (int, optional): Random seed for reproducibility.
+
+    Returns:
+        tuple: (train_dataset, val_dataset, test_dataset)
+    """
+    if seed is not None:
+        random.seed(seed)
+    
+    # Ensure ratios sum to 1
+    assert abs(train_ratio + val_ratio + test_ratio - 1.0) < 1e-5, "Ratios must sum to 1"
+
+    # Get the data from the dataset
+    data = dataset.data
+    
+    # Shuffle the data
+    random.shuffle(data)
+    
+    # Calculate split indices
+    train_split = int(len(data) * train_ratio)
+    val_split = train_split + int(len(data) * val_ratio)
+    
+    # Split the data
+    train_data = data[:train_split]
+    val_data = data[train_split:val_split]
+    test_data = data[val_split:]
+    
+    # Create new datasets
+    train_dataset = Dataset(data=train_data, transform=dataset.transform)
+    val_dataset = Dataset(data=val_data, transform=dataset.transform)
+    test_dataset = Dataset(data=test_data, transform=dataset.transform)
+    
+    return train_dataset, val_dataset, test_dataset
+
 def extractor(file_path, extension='.zip'):
     for archive_path in glob(os.path.join(file_path, f'*{extension}')):
         extracted_files = glob(os.path.join(file_path, f'*{extension}'))
@@ -83,7 +127,7 @@ def main(config_path):
             EnsureChannelFirstd(keys=["image"], channel_dim="no_channel"),
             ScaleIntensityd(keys=["image"]),
             CenterSpatialCropd(keys=["image"], roi_size=[160, 240, 256]),
-            Resized(keys=["image"], spatial_size=(32, 40, 32)),
+            Resized(keys=["image"], spatial_size=(40, 60, 52)),
         ]
     )
 
@@ -92,9 +136,28 @@ def main(config_path):
         dataset_path = os.path.join(raw_data_dir, dataset_name)
         save_path = os.path.join(processed_data_dir, f'{dataset_name}_dataset.pkl')
         
-        create_monai_dataset(dataset_path, label, extension, transform=data_transform, save_path=save_path)
+        full_dataset = create_monai_dataset(dataset_path, label, extension, transform=data_transform, save_path=save_path)
         print(f"Created dataset for {dataset_name}")
 
+        # Split the dataset
+        train_dataset, val_dataset, test_dataset = split_dataset(full_dataset, seed=42)
+        
+        # You can now use these datasets or save them separately
+        print(f"Dataset split: Train size: {len(train_dataset)}, Val size: {len(val_dataset)}, Test size: {len(test_dataset)}")
+
+        # Optionally, save the split datasets
+        train_save_path = os.path.join(processed_data_dir, f'{dataset_name}_train_dataset.pkl')
+        val_save_path = os.path.join(processed_data_dir, f'{dataset_name}_val_dataset.pkl')
+        test_save_path = os.path.join(processed_data_dir, f'{dataset_name}_test_dataset.pkl')
+
+        with open(train_save_path, 'wb') as f:
+            pickle.dump(train_dataset, f)
+        with open(val_save_path, 'wb') as f:
+            pickle.dump(val_dataset, f)
+        with open(test_save_path, 'wb') as f:
+            pickle.dump(test_dataset, f)
+
+        print(f"Split datasets saved for {dataset_name}")
 
 
 if __name__ == '__main__':

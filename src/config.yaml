@@ -32,5 +32,5 @@ training:
   lr: 5e-5
 
   # Training params
-  n_epochs: 1
-  val_interval: 25
+  n_epochs: 100
+  val_interval: 4
