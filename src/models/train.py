@@ -92,7 +92,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
 
             fig, ax = plt.subplots(figsize=(2, 2))
-            ax.imshow(image[0, 0, :, 15:, :].cpu(), vmin=0, vmax=1, cmap="gray")
+            ax.imshow(image[0, 0, 16, 15:, :].cpu(), vmin=0, vmax=1, cmap="gray")
             ax.axis("off")
             save_plot(fig, f'sample_epoch_{epoch+1}.png', save_path)
             mlflow.log_artifact(f'{save_path}/sample_epoch_{epoch+1}.png')
