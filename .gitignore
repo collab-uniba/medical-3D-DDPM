@@ -6,3 +6,4 @@ output
 *.pyc
 __pycache__/*
 data/processed/*
+data/external/*

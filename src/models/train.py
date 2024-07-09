@@ -184,6 +184,8 @@ def main(config_path):
     beta_start=config['training']['beta_start']
     beta_end=config['training']['beta_end']
     lr=config['training']['lr']
+    training_dataset_path=config['training']['training_dataset_path']
+    validation_dataset_path=config['training']['validation_dataset_path']
 
     model = build_diffusion_model(
         spatial_dims=config['model']['spatial_dims'],
@@ -196,8 +198,8 @@ def main(config_path):
     )
     model.to(device)
 
-    train_ds = load_pickled_dataset('data/processed/HC_T1_train_dataset.pkl')
-    val_ds = load_pickled_dataset('data/processed/HC_T1_val_dataset.pkl')
+    train_ds = load_pickled_dataset(training_dataset_path)
+    val_ds = load_pickled_dataset(validation_dataset_path)
     # Create DataLoaders using the configuration values
     train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
     val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
