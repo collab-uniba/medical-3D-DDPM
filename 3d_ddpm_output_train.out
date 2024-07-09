@@ -1,17 +1,17 @@
-no change     /leonardo/home/userexternal/abasile1/miniconda/condabin/conda
-no change     /leonardo/home/userexternal/abasile1/miniconda/bin/conda
-no change     /leonardo/home/userexternal/abasile1/miniconda/bin/conda-env
-no change     /leonardo/home/userexternal/abasile1/miniconda/bin/activate
-no change     /leonardo/home/userexternal/abasile1/miniconda/bin/deactivate
-no change     /leonardo/home/userexternal/abasile1/miniconda/etc/profile.d/conda.sh
-no change     /leonardo/home/userexternal/abasile1/miniconda/etc/fish/conf.d/conda.fish
-no change     /leonardo/home/userexternal/abasile1/miniconda/shell/condabin/Conda.psm1
-no change     /leonardo/home/userexternal/abasile1/miniconda/shell/condabin/conda-hook.ps1
-no change     /leonardo/home/userexternal/abasile1/miniconda/lib/python3.12/site-packages/xontrib/conda.xsh
-no change     /leonardo/home/userexternal/abasile1/miniconda/etc/profile.d/conda.csh
-no change     /leonardo/home/userexternal/abasile1/.bashrc
-No action taken.
-Stage 'data_loader' didn't change, skipping
+Running stage 'data_loader':
+> python -m src.data.data_loader_creator
+Files with extension .zip already exist in data/raw. Skipping extraction.
+Files with extension .zip already exist in data/raw. Skipping extraction.
+Dataset saved to data/processed/bvFTD_T1_dataset.pkl
+Created dataset for bvFTD_T1
+Dataset split: Train size: 40, Val size: 10, Test size: 0
+Split datasets saved for bvFTD_T1
+Dataset saved to data/processed/HC_T1_dataset.pkl
+Created dataset for HC_T1
+Dataset split: Train size: 88, Val size: 22, Test size: 0
+Split datasets saved for HC_T1
+Updating lock file 'dvc.lock'
+
 Running stage 'train':
 > python -m src.models.train
-train completed, total time: 1022.5805511474609.
+train completed, total time: 2278.3154044151306.
