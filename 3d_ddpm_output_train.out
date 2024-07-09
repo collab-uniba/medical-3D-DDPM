@@ -11,19 +11,7 @@ no change     /leonardo/home/userexternal/abasile1/miniconda/lib/python3.12/site
 no change     /leonardo/home/userexternal/abasile1/miniconda/etc/profile.d/conda.csh
 no change     /leonardo/home/userexternal/abasile1/.bashrc
 No action taken.
-Running stage 'data_loader':
-> python -m src.data.data_loader_creator
-Files with extension .zip already exist in data/raw. Skipping extraction.
-Files with extension .zip already exist in data/raw. Skipping extraction.
-Dataset saved to data/processed/bvFTD_T1_dataset.pkl
-Created dataset for bvFTD_T1
-Dataset split: Train size: 35, Val size: 7, Test size: 8
-Split datasets saved for bvFTD_T1
-Dataset saved to data/processed/HC_T1_dataset.pkl
-Created dataset for HC_T1
-Dataset split: Train size: 77, Val size: 16, Test size: 17
-Split datasets saved for HC_T1
-Updating lock file 'dvc.lock'
-
+Stage 'data_loader' didn't change, skipping
 Running stage 'train':
 > python -m src.models.train
+train completed, total time: 1022.5805511474609.
