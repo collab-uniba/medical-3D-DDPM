@@ -1,7 +1,7 @@
 data:
-  raw_data_dir: "data/external/HC_T1_tricase"
+  raw_data_dir: "data/external"
   processed_data_dir: "data/processed"
-  dataset_names: ['hc_adni_brain_mask']
+  dataset_names: ['HC']
   extension: ".nii.gz"
   label: '0'
   batch_size: 1 
@@ -38,5 +38,5 @@ training:
   n_epochs: 150
   val_interval: 4
 
-  training_dataset_path: "data/processed/hc_adni_brain_mask_train_dataset.pkl"
-  validation_dataset_path: "data/processed/hc_adni_brain_mask_val_dataset.pkl"
+  training_dataset_path: "data/processed/HC_train_dataset.pkl"
+  validation_dataset_path: "data/processed/HC_val_dataset.pkl"
