@@ -5,6 +5,6 @@ stages:
     outs:
     - path: data/processed
       hash: md5
-      md5: dec1b2aedeed1353a23d04e259be7170.dir
-      size: 73396
+      md5: a77539370bf9b1f3166d61e61e9ea4a6.dir
+      size: 73388
       nfiles: 8

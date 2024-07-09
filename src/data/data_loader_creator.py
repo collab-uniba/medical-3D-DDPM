@@ -17,7 +17,7 @@ from src.data.utils import remove_fake_channel
 
 import random
 
-def split_dataset(dataset, train_ratio=0.7, val_ratio=0.15, test_ratio=0.15, seed=None):
+def split_dataset(dataset, train_ratio=0.8, val_ratio=0.2, test_ratio=0, seed=None):
     """
     Split a MONAI Dataset into train, validation, and test sets.
 

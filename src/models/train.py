@@ -91,11 +91,35 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             with autocast(enabled=True):
                 image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
 
-            fig, ax = plt.subplots(figsize=(2, 2))
-            ax.imshow(image[0, 0, 16, 15:, :].cpu(), vmin=0, vmax=1, cmap="gray")
-            ax.axis("off")
+            # Move image to CPU and squeeze dimensions
+            image = image.squeeze().cpu().numpy()
+
+            # Create a figure with three subplots
+            fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15, 5))
+
+            # Sagittal view (YZ plane)
+            sagittal_slice = image[tensor_depth//2, :, :]
+            ax1.imshow(sagittal_slice, cmap="gray", aspect="equal")
+            ax1.set_title("Sagittal")
+            ax1.axis("off")
+
+            # Coronal view (XZ plane)
+            coronal_slice = image[:, tensor_height//2, :]
+            ax2.imshow(coronal_slice, cmap="gray", aspect="equal")
+            ax2.set_title("Coronal")
+            ax2.axis("off")
+
+            # Axial view (XY plane)
+            axial_slice = image[:, :, tensor_width//2]
+            ax3.imshow(axial_slice, cmap="gray", aspect="equal")
+            ax3.set_title("Axial")
+            ax3.axis("off")
+
+            # Adjust layout and save
+            plt.tight_layout()
             save_plot(fig, f'sample_epoch_{epoch+1}.png', save_path)
             mlflow.log_artifact(f'{save_path}/sample_epoch_{epoch+1}.png')
+            plt.close(fig)  # Close the figure to free up memory
 
     total_time = time.time() - total_start
     print(f"train completed, total time: {total_time}.")
@@ -172,8 +196,8 @@ def main(config_path):
     )
     model.to(device)
 
-    train_ds = load_pickled_dataset('data/processed/bvFTD_T1_train_dataset.pkl')
-    val_ds = load_pickled_dataset('data/processed/bvFTD_T1_val_dataset.pkl')
+    train_ds = load_pickled_dataset('data/processed/HC_T1_train_dataset.pkl')
+    val_ds = load_pickled_dataset('data/processed/HC_T1_val_dataset.pkl')
     # Create DataLoaders using the configuration values
     train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
     val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
