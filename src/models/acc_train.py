@@ -33,7 +33,7 @@ set_seed(42)
 
 
 def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
-    scaler = GradScaler()
+    #scaler = GradScaler()
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
@@ -64,8 +64,9 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 loss = F.mse_loss(noise_pred.float(), noise.float())
 
             accelerator.backward(loss)
-            scaler.step(optimizer)
-            scaler.update()
+            optimizer.step()
+            # scaler.step(optimizer)
+            # scaler.update()
 
             epoch_loss += loss.item()
 
