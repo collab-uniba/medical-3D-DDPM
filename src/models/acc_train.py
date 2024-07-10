@@ -8,7 +8,7 @@ import torch.nn.functional as F
 
 from torch.cuda.amp import autocast
 from tqdm import tqdm
-from torch.cuda.amp import GradScaler, autocast
+
 from generative.inferers import DiffusionInferer
 from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 
@@ -25,15 +25,14 @@ from accelerate.utils import set_seed
 
 
 kwargs = [
-            DistributedDataParallelKwargs(find_unused_parameters=True),
+            DistributedDataParallelKwargs(find_unused_parameters=True, gradient_as_bucket_view=True),
         ]
-accelerator = Accelerator(mixed_precision="fp16", kwargs_handlers=kwargs)
+accelerator = Accelerator(kwargs_handlers=kwargs, mixed_precision="fp16")
 device = accelerator.device
 
 set_seed(42)
 
 def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
-    scaler = GradScaler()
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
@@ -49,7 +48,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             images = batch["image"].to(device)
             optimizer.zero_grad(set_to_none=True)
 
-            with autocast(enabled=True):
+            with accelerator.autocast():
                 noise = torch.randn_like(images).to(device)
                 timesteps = torch.randint(
                     0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
@@ -57,9 +56,9 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
                 loss = F.mse_loss(noise_pred.float(), noise.float())
 
-            scaler.scale(loss).backward()
-            scaler.step(optimizer)
-            scaler.update()
+            accelerator.backward(loss)
+            optimizer.step()
+            
             epoch_loss += loss.item()
 
             progress_bar.set_postfix({"loss": epoch_loss / (step + 1)})
@@ -76,7 +75,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 images = batch["image"].to(device)
                 noise = torch.randn_like(images).to(device)
                 with torch.no_grad():
-                    with autocast(enabled=True):
+                    with accelerator.autocast():
                         timesteps = torch.randint(
                             0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
                         ).long()
@@ -96,7 +95,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             image = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width))
             image = image.to(device)
             scheduler.set_timesteps(num_inference_steps=num_inference_steps)
-            with autocast(enabled=True):
+            with accelerator.autocast():
                 image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
 
             saved_image_path = visualize_and_save_3d_image(
