@@ -36,8 +36,8 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
-    model, optimizer, train_loader, val_loader, scheduler, scaler = accelerator.prepare(
-        model, optimizer, train_loader, val_loader, scheduler, scaler
+    model, optimizer, train_loader, val_loader, scheduler = accelerator.prepare(
+        model, optimizer, train_loader, val_loader, scheduler
     )
     for epoch in range(n_epochs):
         model.train()
