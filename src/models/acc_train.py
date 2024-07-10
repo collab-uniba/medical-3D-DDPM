@@ -24,7 +24,7 @@ import mlflow.pytorch
 from accelerate import Accelerator
 from accelerate.utils import set_seed
 
-accelerator = Accelerator(find_unusued_parameters=True)
+accelerator = Accelerator()
 device = accelerator.device
 
 
@@ -37,8 +37,8 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
-    model, optimizer, train_loader, val_loader = accelerator.prepare(
-        model, optimizer, train_loader, val_loader
+    model, optimizer, train_loader, scheduler = accelerator.prepare(
+        model, optimizer, train_loader, scheduler
     )
     for epoch in range(n_epochs):
         model.train()
