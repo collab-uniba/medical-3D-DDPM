@@ -8,7 +8,7 @@ import torch.nn.functional as F
 
 from torch.cuda.amp import autocast
 from tqdm import tqdm
-
+from torch.cuda.amp import GradScaler, autocast
 from generative.inferers import DiffusionInferer
 from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 
@@ -26,19 +26,19 @@ from accelerate.utils import set_seed
 
 kwargs = [
             DistributedDataParallelKwargs(find_unused_parameters=True),
-            GradScalerKwargs()
         ]
-accelerator = Accelerator(kwargs_handlers=kwargs)
+accelerator = Accelerator(mixed_precision="fp16", kwargs_handlers=kwargs)
 device = accelerator.device
 
 set_seed(42)
 
 def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
+    scaler = GradScaler()
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
-    model, optimizer, train_loader, val_loader, scheduler = accelerator.prepare(
-        model, optimizer, train_loader, val_loader, scheduler
+    model, optimizer, train_loader, val_loader, scheduler, scaler = accelerator.prepare(
+        model, optimizer, train_loader, val_loader, scheduler, scaler
     )
     for epoch in range(n_epochs):
         model.train()
@@ -57,9 +57,9 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
                 loss = F.mse_loss(noise_pred.float(), noise.float())
 
-            accelerator.backward(loss)
-            optimizer.step()
-            optimizer.zero_grad()
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
             epoch_loss += loss.item()
 
             progress_bar.set_postfix({"loss": epoch_loss / (step + 1)})
