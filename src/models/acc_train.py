@@ -21,10 +21,14 @@ from src.models.utils import load_config, save_plot, get_save_path, flatten_dict
 import mlflow
 import mlflow.pytorch
 
-from accelerate import Accelerator
+from accelerate import Accelerator, DistributedDataParallelKwargs
 from accelerate.utils import set_seed
 
-accelerator = Accelerator()
+
+kwargs = [
+            DistributedDataParallelKwargs(find_unused_parameters=True),
+        ]
+accelerator = Accelerator(kwargs_handlers=kwargs)
 device = accelerator.device
 
 
@@ -37,8 +41,8 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
-    model, optimizer, train_loader, scheduler = accelerator.prepare(
-        model, optimizer, train_loader, scheduler
+    model, optimizer, train_loader, val_loader, scheduler = accelerator.prepare(
+        model, optimizer, train_loader, val_loader, scheduler
     )
     for epoch in range(n_epochs):
         model.train()
