@@ -24,7 +24,7 @@ import mlflow.pytorch
 from accelerate import Accelerator
 from accelerate.utils import set_seed
 
-accelerator = Accelerator()
+accelerator = Accelerator(find_unusued_parameters=True)
 device = accelerator.device
 
 
