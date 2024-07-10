@@ -24,31 +24,36 @@ import mlflow.pytorch
 from accelerate import Accelerator
 from accelerate.utils import set_seed
 
-# device = torch.device("cuda")
-# set_determinism(42)
+accelerator = Accelerator()
+device = accelerator.device
 
-def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path, accelerator):
-    #scaler = GradScaler()
+
+#set_determinism(42)
+set_seed(42)
+
+
+def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
+    scaler = GradScaler()
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
-    
+    model, optimizer, data = accelerator.prepare(model, optimizer, data)
     for epoch in range(n_epochs):
         model.train()
         epoch_loss = 0
         progress_bar = tqdm(enumerate(train_loader), total=len(train_loader), ncols=70)
         progress_bar.set_description(f"Epoch {epoch}")
         for step, batch in progress_bar:
-            images = batch["image"]
+            images = batch["image"].to(device)
             optimizer.zero_grad(set_to_none=True)
 
             with autocast(enabled=True):
                 # Generate random noise
-                noise = torch.randn_like(images)
+                noise = torch.randn_like(images).to(device)
 
                 # Create timesteps
                 timesteps = torch.randint(
-                    0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=accelerator.device
+                    0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
                 ).long()
 
                 # Get model prediction
@@ -56,26 +61,26 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
 
                 loss = F.mse_loss(noise_pred.float(), noise.float())
 
-            # Usa Accelerator per il backward e l'update
             accelerator.backward(loss)
-            optimizer.step()
-            epoch_loss += loss.item()
-            progress_bar.set_postfix({"loss": epoch_loss / (step + 1)})
+            scaler.step(optimizer)
+            scaler.update()
 
+            epoch_loss += loss.item()
+
+            progress_bar.set_postfix({"loss": epoch_loss / (step + 1)})
         epoch_loss_list.append(epoch_loss / (step + 1))
-        if accelerator.is_main_process:
-            mlflow.log_metric("train_loss", epoch_loss / (step + 1), step=epoch)
+        mlflow.log_metric("train_loss", epoch_loss / (step + 1), step=epoch)
 
         if (epoch + 1) % val_interval == 0:
             model.eval()
             val_epoch_loss = 0
             for step, batch in enumerate(val_loader):
-                images = batch["image"]
-                noise = torch.randn_like(images)
+                images = batch["image"].to(device)
+                noise = torch.randn_like(images).to(device)
                 with torch.no_grad():
                     with autocast(enabled=True):
                         timesteps = torch.randint(
-                            0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=accelerator.device
+                            0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
                         ).long()
 
                         # Get model prediction
@@ -85,12 +90,11 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 val_epoch_loss += val_loss.item()
                 progress_bar.set_postfix({"val_loss": val_epoch_loss / (step + 1)})
             val_epoch_loss_list.append(val_epoch_loss / (step + 1))
-            if accelerator.is_main_process:
-                mlflow.log_metric("val_loss", val_epoch_loss / (step + 1), step=epoch)
+            mlflow.log_metric("val_loss", val_epoch_loss / (step + 1), step=epoch)
 
             # Sampling image during training
-            image = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width), device=accelerator.device)
-            image = image
+            image = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width))
+            image = image.to(device)
             scheduler.set_timesteps(num_inference_steps=num_inference_steps)
             with autocast(enabled=True):
                 image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
@@ -121,61 +125,52 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
 
             # Adjust layout and save
             plt.tight_layout()
-            if accelerator.is_main_process:
-                save_plot(fig, f'sample_epoch_{epoch+1}.png', save_path)
-                mlflow.log_artifact(f'{save_path}/sample_epoch_{epoch+1}.png')
+            save_plot(fig, f'sample_epoch_{epoch+1}.png', save_path)
+            mlflow.log_artifact(f'{save_path}/sample_epoch_{epoch+1}.png')
             plt.close(fig)  # Close the figure to free up memory
 
     total_time = time.time() - total_start
     print(f"train completed, total time: {total_time}.")
-
-    # Wait for all processes to reach this point
-    accelerator.wait_for_everyone()
-
-    # Unwrap the model before saving
-    unwrapped_model = accelerator.unwrap_model(model)
-
-    if accelerator.is_main_process:
-        # Learning curves
-        fig, ax = plt.subplots()
-        ax.set_title("Learning Curves", fontsize=20)
-        ax.plot(np.linspace(1, n_epochs, n_epochs), epoch_loss_list, color="C0", linewidth=2.0, label="Train")
-        ax.plot(
-            np.linspace(val_interval, n_epochs, int(n_epochs / val_interval)),
-            val_epoch_loss_list,
-            color="C1",
-            linewidth=2.0,
-            label="Validation",
-        )
-        ax.set_xlabel("Epochs", fontsize=16)
-        ax.set_ylabel("Loss", fontsize=16)
-        ax.legend(prop={"size": 14})
-        save_plot(fig, 'learning_curves.png', save_path)
-        mlflow.log_artifact(f'{save_path}/learning_curves.png')
-        mlflow.log_params({
-            "n_epochs": n_epochs,
-            "val_interval": val_interval,
-            "num_inference_steps": num_inference_steps,
-            "total_time": total_time
-        })
-        mlflow.pytorch.log_model(unwrapped_model, "model")
-        torch.save(
-              unwrapped_model.state_dict(),
-              os.path.join(save_path, "model.pth"),
-        )
+    # Learning curves
+    fig, ax = plt.subplots()
+    ax.set_title("Learning Curves", fontsize=20)
+    ax.plot(np.linspace(1, n_epochs, n_epochs), epoch_loss_list, color="C0", linewidth=2.0, label="Train")
+    ax.plot(
+        np.linspace(val_interval, n_epochs, int(n_epochs / val_interval)),
+        val_epoch_loss_list,
+        color="C1",
+        linewidth=2.0,
+        label="Validation",
+    )
+    ax.set_xlabel("Epochs", fontsize=16)
+    ax.set_ylabel("Loss", fontsize=16)
+    ax.legend(prop={"size": 14})
+    save_plot(fig, 'learning_curves.png', save_path)
+    mlflow.log_artifact(f'{save_path}/learning_curves.png')
+    mlflow.log_params({
+        "n_epochs": n_epochs,
+        "val_interval": val_interval,
+        "num_inference_steps": num_inference_steps,
+        "total_time": total_time
+    })
+    mlflow.pytorch.log_model(model, "model")
+    torch.save(
+          model.state_dict(),
+          os.path.join(save_path, "model.pth"),
+    )
     return model
 
-def sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tensor_height, tensor_width, accelerator):
+def sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tensor_height, tensor_width):
     model.eval()
-    noise = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width), device=accelerator.device)
-    noise = noise
+    noise = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width))
+    noise = noise.to(device)
     scheduler.set_timesteps(num_inference_steps=num_inference_steps)
     image = inferer.sample(input_noise=noise, diffusion_model=model, scheduler=scheduler)
     return image
 
 
 def main(config_path):
-    accelerator = Accelerator()
+    
     mlflow.start_run()
     config = load_config(config_path=config_path)
     save_path = get_save_path()
@@ -209,7 +204,7 @@ def main(config_path):
         num_head_channels=config['model']['num_head_channels'],
         num_res_blocks=config['model']['num_res_blocks'],
     )
-    # model.to(device)
+    model.to(device)
 
     train_ds = load_pickled_dataset(training_dataset_path)
     val_ds = load_pickled_dataset(validation_dataset_path)
@@ -221,27 +216,18 @@ def main(config_path):
     scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
     inferer = DiffusionInferer(scheduler)
     optimizer = torch.optim.Adam(params=model.parameters(), lr=float(lr))
-    # Prepara il modello, l'ottimizzatore e i dataloader con Accelerator
-    model, optimizer, train_loader, val_loader = accelerator.prepare(
-        model, optimizer, train_loader, val_loader
-    )
+
     flat_config = flatten_dict(config)
     mlflow.log_params(flat_config)
 
     training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, 
              n_epochs=n_epochs, val_interval=val_interval, 
-             num_inference_steps=num_inference_steps, save_path=save_path, accelerator=accelerator)
-    # Wait for all processes to finish training
-    accelerator.wait_for_everyone()
-
-    # Only end the MLflow run on the main process
-    if accelerator.is_main_process:
-        mlflow.end_run()
+             num_inference_steps=num_inference_steps, save_path=save_path)
+    mlflow.end_run()
 
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description="Train a DDPM model.")
     parser.add_argument('--config', default='src/config.yaml', type=str, required=False, help='Path to the config.yaml file')
-    set_seed(42)
     args = parser.parse_args()
     main(config_path=args.config)
