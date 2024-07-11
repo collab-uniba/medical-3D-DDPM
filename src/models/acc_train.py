@@ -122,7 +122,8 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             "num_inference_steps": num_inference_steps,
             "total_time": total_time
         })
-        mlflow.pytorch.log_model(model, "model")
+        unwrapped_model = accelerator.unwrap_model(model)
+        mlflow.pytorch.log_model(unwrapped_model, "model")
 
     torch.save(
           model.state_dict(),
