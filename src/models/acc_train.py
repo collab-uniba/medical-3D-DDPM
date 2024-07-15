@@ -48,27 +48,18 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             images = batch["image"].to(device)
             optimizer.zero_grad(set_to_none=True)
 
-            accumulation_steps = 4  # Adjust this based on your needs
-            for step, batch in progress_bar:
-                images = batch["image"].to(device)
-                optimizer.zero_grad(set_to_none=True)
+            with accelerator.autocast():
+                noise = torch.randn_like(images).to(device)
+                timesteps = torch.randint(
+                    0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
+                ).long()
+                noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
+                loss = F.mse_loss(noise_pred.float(), noise.float())
 
-                with accelerator.autocast():
-                    noise = torch.randn_like(images).to(device)
-                    timesteps = torch.randint(
-                        0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
-                    ).long()
-                    noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
-                    loss = F.mse_loss(noise_pred.float(), noise.float())
-                    loss = loss / accumulation_steps
-
-                accelerator.backward(loss)
-                
-                if (step + 1) % accumulation_steps == 0:
-                    optimizer.step()
-                    optimizer.zero_grad(set_to_none=True)
-
-                epoch_loss += loss.item() * accumulation_steps
+            accelerator.backward(loss)
+            optimizer.step()
+            
+            epoch_loss += loss.item()
 
             progress_bar.set_postfix({"loss": epoch_loss / (step + 1)})
             
