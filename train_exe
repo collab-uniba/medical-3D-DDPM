@@ -1,4 +1,4 @@
 #!/bin/bash
 source activate base
 conda activate .venv
-dvc repro
+dvc repro -f

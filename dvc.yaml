@@ -5,11 +5,6 @@ stages:
       - data/processed
 
   train:
-    cmd: python -m src.models.train
+    cmd: python -m src.models.acc_train
     deps:
       - data/processed
-    outs:
-      - models/trained_model
-    metrics:
-      - metrics.json:
-          cache: false
