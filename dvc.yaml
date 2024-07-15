@@ -5,6 +5,6 @@ stages:
       - data/processed
 
   train:
-    cmd: python -m src.models.acc_train
+    cmd: accelerate launch --multi_gpu -m src.models.acc_train
     deps:
       - data/processed

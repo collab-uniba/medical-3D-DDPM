@@ -14,6 +14,7 @@ LAUNCHER="accelerate launch \
     --machine_rank $SLURM_PROCID \
     --rdzv_conf rdzv_backend=c10d \
     --max_restarts 0 \
+    -m src.models.acc_train \
 "
 
 echo "Using launcher: $LAUNCHER"
