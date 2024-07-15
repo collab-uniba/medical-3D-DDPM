@@ -1,4 +1,3 @@
-
 #!/bin/bash
 
 #SBATCH -A IscrC_3D-DDPM
