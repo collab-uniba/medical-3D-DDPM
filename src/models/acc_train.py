@@ -135,17 +135,21 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     return model
 
 
+def create_mlflow_experiment(experiment_name):
+    experiment = mlflow.get_experiment_by_name(experiment_name)
+    if experiment is None:
+        mlflow.create_experiment(experiment_name)
+    mlflow.set_experiment(experiment_name)
+
+
 def main(config_path):
 
     current_time = datetime.now().strftime("%Y%m%d_%H_%M")
     experiment_name = f"training_{current_time}"
 
-    if accelerator.is_local_main_process:
-        experiment = mlflow.get_experiment_by_name(experiment_name)
-        if experiment is None:
-            mlflow.create_experiment(experiment_name)
-        mlflow.set_experiment(experiment_name)
-        
+    if accelerator.is_main_process:
+        create_mlflow_experiment(experiment_name)
+
     accelerator.wait_for_everyone()
 
     with mlflow.start_run(run_name=experiment_name):
