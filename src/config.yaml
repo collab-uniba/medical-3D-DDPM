@@ -4,7 +4,7 @@ data:
   dataset_names: ['HC']
   extension: ".nii.gz"
   label: '0'
-  batch_size: 8 
+  batch_size: 1 
   shuffle: True
   num_workers: 8 
   persistent_workers: True
@@ -18,9 +18,9 @@ model:
   attention_levels: [False, False, True]
   num_head_channels: [0, 0, 512]
   num_res_blocks: 2
-  tensor_depth: 32
-  tensor_height: 40
-  tensor_width: 32
+  tensor_depth: 84
+  tensor_height: 128
+  tensor_width: 84
 
 
 training:

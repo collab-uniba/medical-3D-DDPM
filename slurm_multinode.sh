@@ -3,8 +3,8 @@
 #SBATCH -A IscrC_3D-DDPM
 #SBATCH -p boost_usr_prod
 #SBATCH --qos normal
-#SBATCH --time=00:10:00
-#SBATCH --nodes 1
+#SBATCH --time=20:00:00
+#SBATCH --nodes 3
 #SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=32
 #SBATCH --gres=gpu:4

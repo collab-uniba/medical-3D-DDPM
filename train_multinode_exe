@@ -4,6 +4,7 @@ conda activate .venv
 
 export TMPDIR=./tmp
 
+python -m src.data.data_loader_creator
 
 LAUNCHER="accelerate launch \
     --multi_gpu \

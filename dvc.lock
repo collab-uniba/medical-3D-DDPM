@@ -5,6 +5,14 @@ stages:
     outs:
     - path: data/processed
       hash: md5
-      md5: 25cf55fdac9507c2bed827159a50e662.dir
-      size: 73388
-      nfiles: 8
+      md5: d2f07b5a7b3f9372e586e3578132aabf.dir
+      size: 230027
+      nfiles: 4
+  train:
+    cmd: accelerate launch -m src.models.acc_train
+    deps:
+    - path: data/processed
+      hash: md5
+      md5: 504acbf037aca8fc47eb13bf9338716e.dir
+      size: 230027
+      nfiles: 4
