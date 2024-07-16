@@ -139,7 +139,9 @@ def main(config_path):
 
     current_time = datetime.now().strftime("%Y%m%d_%H_%M")
     experiment_name = f"training_{current_time}"
-    mlflow.set_experiment(experiment_name)
+
+    if accelerator.is_local_main_process:
+        mlflow.set_experiment(experiment_name)
 
     with mlflow.start_run(run_name=experiment_name):
         config = load_config(config_path=config_path)
@@ -197,6 +199,7 @@ def main(config_path):
                 num_inference_steps=num_inference_steps, save_path=save_path)
         
 
+    if accelerator.is_local_main_process:
         mlflow.end_run()
 
 if __name__ == '__main__':
