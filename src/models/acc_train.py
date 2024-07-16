@@ -141,7 +141,12 @@ def main(config_path):
     experiment_name = f"training_{current_time}"
 
     if accelerator.is_local_main_process:
+        experiment = mlflow.get_experiment_by_name(experiment_name)
+        if experiment is None:
+            mlflow.create_experiment(experiment_name)
         mlflow.set_experiment(experiment_name)
+        
+    accelerator.wait_for_everyone()
 
     with mlflow.start_run(run_name=experiment_name):
         config = load_config(config_path=config_path)
