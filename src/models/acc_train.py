@@ -23,6 +23,7 @@ import mlflow.pytorch
 from accelerate import Accelerator, DistributedDataParallelKwargs, GradScalerKwargs
 from accelerate.utils import set_seed
 
+from datetime import datetime
 
 kwargs = [
             DistributedDataParallelKwargs(find_unused_parameters=True, gradient_as_bucket_view=True),
@@ -134,64 +135,68 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
 
 
 def main(config_path):
-    
-    mlflow.start_run()
-    config = load_config(config_path=config_path)
-    save_path = get_save_path()
 
-    batch_size = config['data']['batch_size']
-    shuffle_train = config['data']['shuffle']
-    num_workers = config['data']['num_workers']
-    persistent_workers = config['data']['persistent_workers']
+    current_time = datetime.now().strftime("%Y%m%d_%H_%M")
+    experiment_name = f"training_{current_time}"
+    mlflow.set_experiment(experiment_name)
 
-    tensor_depth = config['model']['tensor_depth']
-    tensor_height = config['model']['tensor_height']
-    tensor_width = config['model']['tensor_width']
+    with mlflow.start_run(run_name=experiment_name):
+        config = load_config(config_path=config_path)
+        save_path = get_save_path()
 
-    n_epochs=config['training']['n_epochs']
-    num_inference_steps=config['training']['num_inference_steps']
-    val_interval=config['training']['val_interval']
-    num_train_timesteps=config['training']['num_train_timesteps']
-    schedule=config['training']['schedule']
-    beta_start=config['training']['beta_start']
-    beta_end=config['training']['beta_end']
-    lr=config['training']['lr']
-    training_dataset_path=config['training']['training_dataset_path']
-    validation_dataset_path=config['training']['validation_dataset_path']
+        batch_size = config['data']['batch_size']
+        shuffle_train = config['data']['shuffle']
+        num_workers = config['data']['num_workers']
+        persistent_workers = config['data']['persistent_workers']
 
-    model = build_diffusion_model(
-        spatial_dims=config['model']['spatial_dims'],
-        in_channels=config['model']['in_channels'],
-        out_channels=config['model']['out_channels'],
-        num_channels=config['model']['num_channels'],
-        attention_levels=config['model']['attention_levels'],
-        num_head_channels=config['model']['num_head_channels'],
-        num_res_blocks=config['model']['num_res_blocks'],
-    )
-    model.to(device)
+        tensor_depth = config['model']['tensor_depth']
+        tensor_height = config['model']['tensor_height']
+        tensor_width = config['model']['tensor_width']
 
-    train_ds = load_pickled_dataset(training_dataset_path)
-    val_ds = load_pickled_dataset(validation_dataset_path)
+        n_epochs=config['training']['n_epochs']
+        num_inference_steps=config['training']['num_inference_steps']
+        val_interval=config['training']['val_interval']
+        num_train_timesteps=config['training']['num_train_timesteps']
+        schedule=config['training']['schedule']
+        beta_start=config['training']['beta_start']
+        beta_end=config['training']['beta_end']
+        lr=config['training']['lr']
+        training_dataset_path=config['training']['training_dataset_path']
+        validation_dataset_path=config['training']['validation_dataset_path']
 
-    train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
-    val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
+        model = build_diffusion_model(
+            spatial_dims=config['model']['spatial_dims'],
+            in_channels=config['model']['in_channels'],
+            out_channels=config['model']['out_channels'],
+            num_channels=config['model']['num_channels'],
+            attention_levels=config['model']['attention_levels'],
+            num_head_channels=config['model']['num_head_channels'],
+            num_res_blocks=config['model']['num_res_blocks'],
+        )
+        model.to(device)
 
-    scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
-    inferer = DiffusionInferer(scheduler)
-    optimizer = torch.optim.Adam(params=model.parameters(), lr=float(lr))
+        train_ds = load_pickled_dataset(training_dataset_path)
+        val_ds = load_pickled_dataset(validation_dataset_path)
 
-    flat_config = flatten_dict(config)
+        train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
+        val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
 
-    if accelerator.is_local_main_process:
-        mlflow.log_params(flat_config)
+        scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
+        inferer = DiffusionInferer(scheduler)
+        optimizer = torch.optim.Adam(params=model.parameters(), lr=float(lr))
 
-    # Starting the training
-    training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, 
-             n_epochs=n_epochs, val_interval=val_interval, 
-             num_inference_steps=num_inference_steps, save_path=save_path)
-    
+        flat_config = flatten_dict(config)
 
-    mlflow.end_run()
+        if accelerator.is_local_main_process:
+            mlflow.log_params(flat_config)
+
+        # Starting the training
+        training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, 
+                n_epochs=n_epochs, val_interval=val_interval, 
+                num_inference_steps=num_inference_steps, save_path=save_path)
+        
+
+        mlflow.end_run()
 
 if __name__ == '__main__':
     import argparse
