@@ -33,6 +33,7 @@ device = accelerator.device
 
 set_seed(42)
 
+
 def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_loader, val_loader, optimizer, scheduler, n_epochs, val_interval, num_inference_steps, save_path):
     total_start = time.time()
     epoch_loss_list = []
@@ -200,6 +201,7 @@ def main(config_path):
 
 if __name__ == '__main__':
     import argparse
+    torch.cuda.empty_cache()
     parser = argparse.ArgumentParser(description="Train a DDPM model.")
     parser.add_argument('--config', default='src/config.yaml', type=str, required=False, help='Path to the config.yaml file')
     args = parser.parse_args()
