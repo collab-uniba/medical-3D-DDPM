@@ -39,6 +39,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     epoch_loss_list = []
     val_epoch_loss_list = []
     train_losses = []
+    val_losses = []
     model, optimizer, train_loader, val_loader, scheduler = accelerator.prepare(
         model, optimizer, train_loader, val_loader, scheduler
     )
@@ -58,6 +59,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 ).long()
                 noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
                 loss = F.mse_loss(noise_pred.float(), noise.float())
+                loss = loss.view(1)  # Rende loss un tensore 1-d
 
             accelerator.backward(loss)
             optimizer.step()
@@ -87,13 +89,17 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                         # Get model prediction
                         noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
                         val_loss = F.mse_loss(noise_pred.float(), noise.float())
+                        val_loss = val_loss.view(1)
 
-                val_epoch_loss += val_loss.item()
-                progress_bar.set_postfix({"val_loss": val_epoch_loss / (step + 1)})
-            val_epoch_loss_list.append(val_epoch_loss / (step + 1))
+                gathered_val_losses = accelerator.gather(val_loss)
+                val_losses.append(gathered_val_losses.mean().item())
+
+            val_epoch_loss = sum(val_losses) / len(val_losses)
+            val_epoch_loss_list.append(val_epoch_loss)
 
             if accelerator.is_local_main_process:
-                mlflow.log_metric("val_loss", val_epoch_loss / (step + 1), step=epoch)
+                mlflow.log_metric("val_loss", val_epoch_loss, step=epoch)
+                progress_bar.set_postfix({"val_loss": val_epoch_loss})
 
             # Sampling image during training
             image = torch.randn((1, 1, tensor_depth, tensor_height, tensor_width))
