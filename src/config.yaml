@@ -4,7 +4,7 @@ data:
   dataset_names: ['HC']
   extension: ".nii.gz"
   label: '0'
-  batch_size: 1 
+  batch_size: 2 
   shuffle: True
   num_workers: 8 
   persistent_workers: True
@@ -14,9 +14,9 @@ model:
   spatial_dims: 3
   in_channels: 1
   out_channels: 1
-  num_channels: [256, 256, 512]
+  num_channels: [128, 128, 256]
   attention_levels: [False, False, True]
-  num_head_channels: [0, 0, 512]
+  num_head_channels: [0, 0, 256]
   num_res_blocks: 2
   tensor_depth: 84
   tensor_height: 128
@@ -35,7 +35,7 @@ training:
   lr: 5e-5
 
   # Training params
-  n_epochs: 150
+  n_epochs: 300
   val_interval: 4
 
   training_dataset_path: "data/processed/HC_train_dataset.pkl"

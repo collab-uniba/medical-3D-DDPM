@@ -1,8 +1,8 @@
-Master address: lrdn0438
+Master address: lrdn0417
 Nodes:
-lrdn0438
-lrdn0485
-lrdn0557
+lrdn0417
+lrdn0423
+lrdn0498
 Dataset saved to data/processed/HC_dataset.pkl
 Created dataset for HC
 Dataset split: Train size: 805, Val size: 201, Test size: 1
@@ -15,18 +15,18 @@ Dataset saved to data/processed/HC_dataset.pkl
 Created dataset for HC
 Dataset split: Train size: 805, Val size: 201, Test size: 1
 Split datasets saved for HC
-Using launcher: accelerate launch     --multi_gpu     --num_machines 3     --num_processes 12     --main_process_ip lrdn0438     --main_process_port 29500     --machine_rank 2     --rdzv_conf rdzv_backend=c10d     --max_restarts 0     -m src.models.acc_train 
-Using launcher: accelerate launch     --multi_gpu     --num_machines 3     --num_processes 12     --main_process_ip lrdn0438     --main_process_port 29500     --machine_rank 0     --rdzv_conf rdzv_backend=c10d     --max_restarts 0     -m src.models.acc_train 
-Using launcher: accelerate launch     --multi_gpu     --num_machines 3     --num_processes 12     --main_process_ip lrdn0438     --main_process_port 29500     --machine_rank 1     --rdzv_conf rdzv_backend=c10d     --max_restarts 0     -m src.models.acc_train 
-train completed, total time: 33068.25170612335.
-train completed, total time: 33068.58988213539.
-train completed, total time: 33068.29904007912.
-train completed, total time: 33068.66014146805.
-train completed, total time: 33068.538472652435.
-train completed, total time: 33068.312099695206.
-train completed, total time: 33068.591767549515.
-train completed, total time: 33068.62832283974.train completed, total time: 33068.533095121384.
-
-train completed, total time: 33068.392755031586.
-train completed, total time: 33068.643201351166.
-train completed, total time: 33068.37502884865.
+Using launcher: accelerate launch     --multi_gpu     --num_machines 3     --num_processes 12     --main_process_ip lrdn0417     --main_process_port 29500     --machine_rank 0     --rdzv_conf rdzv_backend=c10d     --max_restarts 0     -m src.models.acc_train 
+Using launcher: accelerate launch     --multi_gpu     --num_machines 3     --num_processes 12     --main_process_ip lrdn0417     --main_process_port 29500     --machine_rank 2     --rdzv_conf rdzv_backend=c10d     --max_restarts 0     -m src.models.acc_train 
+Using launcher: accelerate launch     --multi_gpu     --num_machines 3     --num_processes 12     --main_process_ip lrdn0417     --main_process_port 29500     --machine_rank 1     --rdzv_conf rdzv_backend=c10d     --max_restarts 0     -m src.models.acc_train 
+train completed, total time: 26328.612943172455.
+train completed, total time: 26328.746392011642.
+train completed, total time: 26329.01664185524.
+train completed, total time: 26329.02794957161.
+train completed, total time: 26329.213057518005.
+train completed, total time: 26329.261635303497.
+train completed, total time: 26329.676326036453.
+train completed, total time: 26329.981804847717.
+train completed, total time: 26329.992695569992.
+train completed, total time: 26330.408380270004.
+train completed, total time: 26330.86105656624.
+train completed, total time: 26331.29182267189.
