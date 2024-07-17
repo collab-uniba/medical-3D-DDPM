@@ -26,7 +26,7 @@ from accelerate.utils import set_seed
 from datetime import datetime
 
 kwargs = [
-            DistributedDataParallelKwargs(find_unused_parameters=True, gradient_as_bucket_view=True),
+            DistributedDataParallelKwargs(find_unused_parameters=True),
         ]
 accelerator = Accelerator(kwargs_handlers=kwargs, mixed_precision="fp16")
 device = accelerator.device
@@ -125,6 +125,27 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     saved_curve_path = save_learning_curve(n_epochs, epoch_loss_list, val_interval, val_epoch_loss_list, save_path)
 
     if accelerator.is_local_main_process:
+        # Unwrap the model
+        unwrapped_model = accelerator.unwrap_model(model)
+        
+        # Make sure to remove any remaining wrappers
+        while hasattr(unwrapped_model, "module"):
+            unwrapped_model = unwrapped_model.module
+        
+        # Move the model to CPU and set to eval mode
+        unwrapped_model = unwrapped_model.cpu().eval()
+        
+        # Disable gradient computation
+        with torch.no_grad():
+            # Save the model state dict
+            torch.save(
+                unwrapped_model.state_dict(),
+                os.path.join(save_path, "model.pth"),
+            )
+            
+            # Log the model with MLflow
+            mlflow.pytorch.log_model(unwrapped_model, "model")
+
         mlflow.log_artifact(saved_curve_path)
         mlflow.log_params({
             "n_epochs": n_epochs,
@@ -132,14 +153,6 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             "num_inference_steps": num_inference_steps,
             "total_time": total_time
         })
-        unwrapped_model = accelerator.unwrap_model(model)
-        unwrapped_model = unwrapped_model.cpu()  # Move the model to CPU
-        mlflow.pytorch.log_model(unwrapped_model, "model")
-        torch.save(
-            unwrapped_model.state_dict(),
-            os.path.join(save_path, "model.pth"),
-        )
-    return model
 
 
 def create_mlflow_experiment(experiment_name):
