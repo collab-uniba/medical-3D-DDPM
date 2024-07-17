@@ -126,11 +126,10 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
         })
         unwrapped_model = accelerator.unwrap_model(model)
         mlflow.pytorch.log_model(unwrapped_model, "model")
-
-    torch.save(
-          model.state_dict(),
-          os.path.join(save_path, "model.pth"),
-    )
+        torch.save(
+            model.state_dict(),
+            os.path.join(save_path, "model.pth"),
+        )
 
     return model
 
