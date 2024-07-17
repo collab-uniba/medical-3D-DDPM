@@ -38,6 +38,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     total_start = time.time()
     epoch_loss_list = []
     val_epoch_loss_list = []
+    train_losses = []
     model, optimizer, train_loader, val_loader, scheduler = accelerator.prepare(
         model, optimizer, train_loader, val_loader, scheduler
     )
@@ -61,11 +62,12 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             accelerator.backward(loss)
             optimizer.step()
             
-            epoch_loss += loss.item()
+            train_losses.append(accelerator.gather(loss).mean().item())
 
-            progress_bar.set_postfix({"loss": epoch_loss / (step + 1)})
-            
-        epoch_loss_list.append(epoch_loss / (step + 1))
+            progress_bar.set_postfix({"loss": sum(train_losses) / len(train_losses)})
+
+        epoch_loss = sum(train_losses) / len(train_losses)
+        epoch_loss_list.append(epoch_loss)
 
         if accelerator.is_local_main_process:
             mlflow.log_metric("train_loss", epoch_loss / (step + 1), step=epoch)
@@ -125,12 +127,12 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
             "total_time": total_time
         })
         unwrapped_model = accelerator.unwrap_model(model)
+        unwrapped_model = unwrapped_model.cpu()  # Move the model to CPU
         mlflow.pytorch.log_model(unwrapped_model, "model")
         torch.save(
-            model.state_dict(),
+            unwrapped_model.state_dict(),
             os.path.join(save_path, "model.pth"),
         )
-
     return model
 
 
