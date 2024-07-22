@@ -6,6 +6,9 @@ import torch
 import matplotlib.pyplot as plt
 from torch.cuda.amp import autocast
 import numpy as np
+from src.models.ddpm.ddpm import build_diffusion_model
+import nibabel as nib
+
 
 def flatten_dict(d, parent_key='', sep='_'):
     """Helper function to flatten nested dictionaries."""
@@ -96,5 +99,26 @@ def sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tenso
     noise = noise.to(device)
     scheduler.set_timesteps(num_inference_steps=num_inference_steps)
     with autocast(enabled=True):
-        image = inferer.sample(input_noise=image, diffusion_model=model, scheduler=scheduler)
+        image = inferer.sample(input_noise=noise, diffusion_model=model, scheduler=scheduler)
     return image
+
+def save_as_nii(image, filename):
+    image_np = image.cpu().numpy()
+    image_np = np.squeeze(image_np)
+    nii_image = nib.Nifti1Image(image_np, affine=np.eye(4))
+    nib.save(nii_image, filename)
+
+
+def load_model(model_path, config, device):
+    model = build_diffusion_model(
+        spatial_dims=config['model']['spatial_dims'],
+        in_channels=config['model']['in_channels'],
+        out_channels=config['model']['out_channels'],
+        num_channels=config['model']['num_channels'],
+        attention_levels=config['model']['attention_levels'],
+        num_head_channels=config['model']['num_head_channels'],
+        num_res_blocks=config['model']['num_res_blocks'],
+    )
+    model.load_state_dict(torch.load(model_path))
+    model.to(device)
+    return model
