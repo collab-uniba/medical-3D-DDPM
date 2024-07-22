@@ -7,8 +7,8 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --gres=gpu:1
 #SBATCH --mem=123000
-#SBATCH --job-name=medical_3d_ddpm_training
-#SBATCH --out=3d_ddpm_output_train.out
+#SBATCH --job-name=medical_3d_ddpm_sample
+#SBATCH --out=3d_ddpm_output_sample.out
 #SBATCH --err=3d_ddpm_errors.out
 
 srun ./sample_exe
