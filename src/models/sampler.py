@@ -1,25 +1,42 @@
+import argparse
+import os
 from .utils import sampling, load_config, load_model, save_as_nii
 from generative.inferers import DiffusionInferer
 from generative.networks.schedulers import DDPMScheduler, DDIMScheduler
 import torch
 
-device = torch.device("cuda")
+def main(args):
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-config = load_config(config_path='src/config.yaml')
-model = load_model(model_path='src/models/training_20240718_01_42/model_state_dict.pth', config=config, device=device)
+    config = load_config(config_path=args.config)
+    model = load_model(model_path=args.model_path, config=config, device=device)
 
-beta_start=config['training']['beta_start']
-beta_end=config['training']['beta_end']
-schedule=config['training']['schedule']
-num_inference_steps=config['training']['num_inference_steps']
-num_train_timesteps=config['training']['num_train_timesteps']
-tensor_depth = config['model']['tensor_depth']
-tensor_height = config['model']['tensor_height']
-tensor_width = config['model']['tensor_width']
+    beta_start = config['training']['beta_start']
+    beta_end = config['training']['beta_end']
+    schedule = config['training']['schedule']
+    num_inference_steps = config['training']['num_inference_steps']
+    num_train_timesteps = config['training']['num_train_timesteps']
+    tensor_depth = config['model']['tensor_depth']
+    tensor_height = config['model']['tensor_height']
+    tensor_width = config['model']['tensor_width']
 
+    scheduler = DDPMScheduler(num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
+    inferer = DiffusionInferer(scheduler)
 
-scheduler = DDPMScheduler(num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
-inferer = DiffusionInferer(scheduler)
+    os.makedirs(args.output_dir, exist_ok=True)
 
-image = sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tensor_height, tensor_width, device)
-save_as_nii(image, 'a.nii.gz')
+    for i in range(args.num_samples):
+        image = sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tensor_height, tensor_width, device)
+        save_path = os.path.join(args.output_dir, f'sample_{i+1}.nii.gz')
+        save_as_nii(image, save_path)
+        print(f"Saved sample {i+1} to {save_path}")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description='Sample images using a trained model')
+    parser.add_argument('--config', type=str, default='src/config.yaml', help='Path to the configuration file')
+    parser.add_argument('--model_path', type=str, required=True, help='Path to the trained model')
+    parser.add_argument('--num_samples', type=int, default=1, help='Number of samples to generate')
+    parser.add_argument('--output_dir', type=str, default='samples', help='Directory to save the sampled images')
+
+    args = parser.parse_args()
+    main(args)
