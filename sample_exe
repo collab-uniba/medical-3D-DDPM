@@ -1,0 +1,4 @@
+#!/bin/bash
+source activate base
+conda activate .venv
+python -m src.models.sampler
