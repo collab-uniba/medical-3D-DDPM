@@ -1,4 +1,4 @@
 #!/bin/bash
 source activate base
 conda activate .venv
-python sampler.py --model_path src/models/training_20240718_01_42/model_state_dict.pth --num_samples 100 --output_dir synthetic_samples
+python -m src.models.sampler --model_path src/models/training_20240718_01_42/model_state_dict.pth --num_samples 100 --output_dir synthetic_samples
