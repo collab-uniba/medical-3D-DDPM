@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import os
 
-def plot_nii_3d(image_path, output_dir='output'):
+def plot_nii_3d(image_path, output_dir='output', name='png_mri'):
     """
     Load a NIfTI image, plot three orthogonal views, and save as an image file.
 
@@ -52,10 +52,11 @@ def plot_nii_3d(image_path, output_dir='output'):
     os.makedirs(output_dir, exist_ok=True)
 
     # Save the figure
-    output_path = os.path.join(output_dir, 'nii_3d_view.png')
+    output_path = os.path.join(output_dir, name)
     plt.savefig(output_path)
     plt.close(fig)
     print(f"Figure saved to {output_path}")
 
 # Example usage:
-plot_nii_3d("data/raw/HC_T1/NIFD_1_S_0302_MR_t1_mprage__br_raw_20170628142407176_107_S576591_I865977.nii")
+for i in range(1, 27):
+    plot_nii_3d(f"synthetic_samples/sample_{i}.nii.gz", name=f"png_sample_{i}")
