@@ -38,5 +38,7 @@ training:
   n_epochs: 300
   val_interval: 4
 
-  training_dataset_path: "data/processed/HC_train_dataset.pkl"
-  validation_dataset_path: "data/processed/HC_val_dataset.pkl"
+
+metrics:
+  synth_dataset: 'synthetic_samples/'
+  real_dataset: 'data/processed/HC_val_dataset.pkl'
