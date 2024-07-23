@@ -27,7 +27,15 @@ def main(args):
 
     for i in range(args.num_samples):
         image = sampling(model, scheduler, inferer, num_inference_steps, tensor_depth, tensor_height, tensor_width, device)
-        save_path = os.path.join(args.output_dir, f'sample_{i+1}.nii.gz')
+        
+        # Generate a unique filename
+        sample_number = 1
+        while True:
+            save_path = os.path.join(args.output_dir, f'sample_{sample_number}.nii.gz')
+            if not os.path.exists(save_path):
+                break
+            sample_number += 1
+        
         save_as_nii(image, save_path)
         print(f"Saved sample {i+1} to {save_path}")
 
