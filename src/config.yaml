@@ -35,7 +35,7 @@ training:
   lr: 5e-5
 
   # Training params
-  n_epochs: 300
+  n_epochs: 1000
   val_interval: 4
   
   training_dataset_path: "data/processed/HC_train_dataset.pkl"
