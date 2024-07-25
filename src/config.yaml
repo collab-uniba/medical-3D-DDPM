@@ -1,6 +1,7 @@
 data:
   raw_data_dir: "data/external"
   processed_data_dir: "data/processed"
+  synth_dataset_save_path: "synthetic_samples"
   dataset_names: ['HC']
   extension: ".nii.gz"
   label: '0'
@@ -42,5 +43,5 @@ training:
   validation_dataset_path: "data/processed/HC_val_dataset.pkl"
 
 metrics:
-  synth_dataset: 'synthetic_samples/'
+  synth_dataset: 'data/processed/synth_dataset.pkl'
   real_dataset: 'data/processed/HC_val_dataset.pkl'
