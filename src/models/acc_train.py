@@ -57,9 +57,7 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
                 timesteps = torch.randint(
                     0, inferer.scheduler.num_train_timesteps, (images.shape[0],), device=images.device
                 ).long()
-                time.sleep(60)
                 noise_pred = inferer(inputs=images, diffusion_model=model, noise=noise, timesteps=timesteps)
-                time.sleep(120)
                 loss = F.mse_loss(noise_pred.float(), noise.float())
                 loss = loss.view(1)
 
