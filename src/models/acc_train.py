@@ -199,7 +199,7 @@ def main(config_path):
         train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
         val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
 
-        scheduler = DDIMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
+        scheduler = DDPMScheduler(num_train_timesteps=num_train_timesteps, schedule=schedule, beta_start=beta_start, beta_end=beta_end)
         inferer = DiffusionInferer(scheduler)
         optimizer = torch.optim.Adam(params=model.parameters(), lr=float(lr))
 
