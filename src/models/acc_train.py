@@ -125,6 +125,18 @@ def training(model, tensor_depth, tensor_height, tensor_width, inferer, train_lo
     saved_curve_path = save_learning_curve(n_epochs, epoch_loss_list, val_interval, val_epoch_loss_list, save_path)
 
     if accelerator.is_local_main_process:
+        unwrapped_model = accelerator.unwrap_model(model)
+        while hasattr(unwrapped_model, "module"):
+            unwrapped_model = unwrapped_model.module
+        unwrapped_model = unwrapped_model.cpu().eval()
+        
+        with torch.no_grad():
+            torch.save(
+                unwrapped_model.state_dict(),
+                os.path.join(save_path, "model.pth"),
+            )
+            mlflow.pytorch.log_model(unwrapped_model, "model")
+
         mlflow.log_artifact(saved_curve_path)
         mlflow.log_params({
             "n_epochs": n_epochs,
