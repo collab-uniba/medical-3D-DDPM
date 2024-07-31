@@ -32,6 +32,10 @@ def training(autoencoder, discriminator, train_loader, optimizer_g, optimizer_d,
     l1_loss, adv_loss, loss_perceptual = losses()
     loss_perceptual.to(device)
 
+    autoencoder, discriminator, train_loader, optimizer_g, optimizer_d = accelerator.prepare(
+        autoencoder, discriminator, train_loader, optimizer_g, optimizer_d
+    )
+
     for epoch in range(n_epochs):
         autoencoder.train()
         discriminator.train()
@@ -150,15 +154,11 @@ def main(config_path):
         )
 
         train_ds = load_pickled_dataset(training_dataset_path)
-        val_ds = load_pickled_dataset(validation_dataset_path)
 
         train_loader = create_data_loader(train_ds, batch_size=batch_size, shuffle=shuffle_train, num_workers=num_workers, persistent_workers=persistent_workers)
-        val_loader = create_data_loader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=persistent_workers)
-
 
         discriminator = PatchDiscriminator(spatial_dims, num_layers_d, num_channels, in_channels, out_channels)
-        autoencoder.to(device)
-        discriminator.to(device)
+
         optimizer_g = torch.optim.Adam(params=autoencoder.parameters(), lr=1e-4)
         optimizer_d = torch.optim.Adam(params=discriminator.parameters(), lr=1e-4)
 
