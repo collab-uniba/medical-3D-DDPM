@@ -2,17 +2,16 @@ import torch
 from tqdm import tqdm
 import mlflow
 import torch
-from generative.inferers import DiffusionInferer
-from generative.networks.schedulers import DDPMScheduler
 from src.models.vae.autoencoderKL import build_autoencoder_kl, KL_loss, losses
 from src.data.data_loader_creator import create_data_loader,load_pickled_dataset
 from src.models.utils import load_config, get_save_path, flatten_dict
 import mlflow
 import mlflow.pytorch
-from accelerate import Accelerator, DistributedDataParallelKwargs, GradScalerKwargs
+from accelerate import Accelerator, DistributedDataParallelKwargs
 from accelerate.utils import set_seed
 from datetime import datetime
 from generative.networks.nets import PatchDiscriminator
+import os
 
 kwargs = [
             DistributedDataParallelKwargs(find_unused_parameters=True),
@@ -24,11 +23,7 @@ set_seed(42)
 
 
 def training(autoencoder, discriminator, train_loader, optimizer_g, optimizer_d, n_epochs, adv_weight, kl_weight, perceptual_weight, save_path):
-
     autoencoder_warm_up_n_epochs = 5
-    epoch_recon_loss_list = []
-    epoch_gen_loss_list = []
-    epoch_disc_loss_list = []
     l1_loss, adv_loss, loss_perceptual = losses()
     loss_perceptual.to(device)
 
@@ -39,14 +34,16 @@ def training(autoencoder, discriminator, train_loader, optimizer_g, optimizer_d,
     for epoch in range(n_epochs):
         autoencoder.train()
         discriminator.train()
-        epoch_loss = 0
-        gen_epoch_loss = 0
-        disc_epoch_loss = 0
+        epoch_recon_loss = 0
+        epoch_gen_loss = 0
+        epoch_disc_loss = 0
         progress_bar = tqdm(enumerate(train_loader), total=len(train_loader), ncols=110)
         progress_bar.set_description(f"Epoch {epoch}")
-        for step, batch in progress_bar:
-            images = batch["image"].to(device)  # choose only one of Brats channels
 
+        for step, batch in progress_bar:
+            images = batch["image"].to(device)
+
+            # Generator part
             optimizer_g.zero_grad(set_to_none=True)
             reconstruction, z_mu, z_sigma = autoencoder(images)
             kl_loss = KL_loss(z_mu, z_sigma)
@@ -60,11 +57,12 @@ def training(autoencoder, discriminator, train_loader, optimizer_g, optimizer_d,
                 generator_loss = adv_loss(logits_fake, target_is_real=True, for_discriminator=False)
                 loss_g += adv_weight * generator_loss
 
-            loss_g.backward()
+            accelerator.backward(loss_g)
+            accelerator.clip_grad_norm_(autoencoder.parameters(), max_norm=1.0)
             optimizer_g.step()
 
+            # Discriminator part
             if epoch > autoencoder_warm_up_n_epochs:
-                # Discriminator part
                 optimizer_d.zero_grad(set_to_none=True)
                 logits_fake = discriminator(reconstruction.contiguous().detach())[-1]
                 loss_d_fake = adv_loss(logits_fake, target_is_real=False, for_discriminator=True)
@@ -74,24 +72,44 @@ def training(autoencoder, discriminator, train_loader, optimizer_g, optimizer_d,
 
                 loss_d = adv_weight * discriminator_loss
 
-                loss_d.backward()
+                accelerator.backward(loss_d)
+                accelerator.clip_grad_norm_(discriminator.parameters(), max_norm=1.0)
                 optimizer_d.step()
 
-            epoch_loss += recons_loss.item()
+            # Gather losses
+            recons_loss = accelerator.gather(recons_loss).mean()
+            kl_loss = accelerator.gather(kl_loss).mean()
+            p_loss = accelerator.gather(p_loss).mean()
+
+            epoch_recon_loss += recons_loss.item()
             if epoch > autoencoder_warm_up_n_epochs:
-                gen_epoch_loss += generator_loss.item()
-                disc_epoch_loss += discriminator_loss.item()
+                generator_loss = accelerator.gather(generator_loss).mean()
+                discriminator_loss = accelerator.gather(discriminator_loss).mean()
+                epoch_gen_loss += generator_loss.item()
+                epoch_disc_loss += discriminator_loss.item()
 
             progress_bar.set_postfix(
                 {
-                    "recons_loss": epoch_loss / (step + 1),
-                    "gen_loss": gen_epoch_loss / (step + 1),
-                    "disc_loss": disc_epoch_loss / (step + 1),
+                    "recons_loss": epoch_recon_loss / (step + 1),
+                    "gen_loss": epoch_gen_loss / (step + 1),
+                    "disc_loss": epoch_disc_loss / (step + 1),
                 }
             )
-        epoch_recon_loss_list.append(epoch_loss / (step + 1))
-        epoch_gen_loss_list.append(gen_epoch_loss / (step + 1))
-        epoch_disc_loss_list.append(disc_epoch_loss / (step + 1))
+
+        # Log metrics
+        if accelerator.is_local_main_process:
+            mlflow.log_metric("recons_loss", epoch_recon_loss / len(train_loader), step=epoch)
+            mlflow.log_metric("kl_loss", kl_loss.item(), step=epoch)
+            mlflow.log_metric("perceptual_loss", p_loss.item(), step=epoch)
+            if epoch > autoencoder_warm_up_n_epochs:
+                mlflow.log_metric("generator_loss", epoch_gen_loss / len(train_loader), step=epoch)
+                mlflow.log_metric("discriminator_loss", epoch_disc_loss / len(train_loader), step=epoch)
+
+    # Save the model
+    if accelerator.is_local_main_process:
+        unwrapped_model = accelerator.unwrap_model(autoencoder)
+        torch.save(unwrapped_model.state_dict(), os.path.join(save_path, "autoencoderKL.pth"))
+        mlflow.log_artifact(os.path.join(save_path, "autoencoderKL.pth"), "model")
 
     del discriminator
     del loss_perceptual
@@ -119,28 +137,27 @@ def main(config_path):
 
 
         #TODO: import configs for VAE-KL
-        adv_weight = 0.01
-        perceptual_weight = 0.001
-        kl_weight = 1e-6
-        num_layers_d = 3
+        adv_weight = config['loss']['adv_weight']
+        perceptual_weight = config['loss']['perceptual_weight']
+        kl_weight = config['loss']['kl_weight']
 
-        spatial_dims=3,
-        in_channels=1,
-        out_channels=1,
-        num_channels=(32, 64, 64),
-        latent_channels=3,
-        num_res_blocks=1,
-        norm_num_groups=16,
-        attention_levels=(False, False, True),
+        num_layers_d = config['model']['num_layers_d']
+        spatial_dims= config['model']['spatial_dims']
+        in_channels=config['model']['in_channels']
+        out_channels=config['model']['out_channels']
+        num_channels=config['model']['num_channels']
+        latent_channels=config['model']['latent_channels']
+        num_res_blocks=config['model']['num_res_blocks']
+        norm_num_groups=config['model']['norm_num_groups']
+        attention_levels=config['model']['attention_levels']
 
-        n_epochs = 100
         batch_size = config['data']['batch_size']
         shuffle_train = config['data']['shuffle']
         num_workers = config['data']['num_workers']
         persistent_workers = config['data']['persistent_workers']
 
+        n_epochs = config['training']['n_epochs']
         training_dataset_path=config['training']['training_dataset_path']
-        validation_dataset_path=config['training']['validation_dataset_path']
 
         autoencoder = build_autoencoder_kl(
             spatial_dims=spatial_dims,
@@ -178,6 +195,6 @@ if __name__ == '__main__':
     import argparse
     torch.cuda.empty_cache()
     parser = argparse.ArgumentParser(description="Train a VAE model.")
-    parser.add_argument('--config', default='src/config.yaml', type=str, required=False, help='Path to the config.yaml file')
+    parser.add_argument('--config', default='src/vae_config.yaml', type=str, required=False, help='Path to the config.yaml file')
     args = parser.parse_args()
     main(config_path=args.config)
