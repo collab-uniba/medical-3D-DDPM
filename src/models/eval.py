@@ -9,6 +9,7 @@ from monai.networks.nets import DenseNet121
 import yaml
 from src.data.data_loader_creator import load_pickled_dataset
 from torch.utils.data import Subset
+from monai.networks.nets import get_pretrained_resnet_medicalnet
 
 
 def load_config(config_path):
@@ -39,9 +40,23 @@ def compute_mmd(loader1, loader2, device):
 
     return mmd_mean, mmd_std
 
+
+from monai.networks.nets import resnet50
+from monai.networks.nets import get_pretrained_resnet_medicalnet
+
 def compute_fid(loader1, loader2, device):
     fid = FIDMetric()
-    feature_extractor = DenseNet121(spatial_dims=3, in_channels=1, out_channels=1000).to(device)
+    
+    # Get pretrained weights
+    pretrained_weights = get_pretrained_resnet_medicalnet(50, device=device)
+    
+    # Create a 3D ResNet50 model
+    feature_extractor = resnet50(spatial_dims=3, n_input_channels=1, num_classes=1000)
+    
+    # Load the pretrained weights
+    feature_extractor.load_state_dict(pretrained_weights, strict=False)
+    
+    feature_extractor = feature_extractor.to(device)
     feature_extractor.eval()
 
     fid_real_features = []
@@ -51,8 +66,8 @@ def compute_fid(loader1, loader2, device):
         for batch1, batch2 in zip(loader1, loader2):
             images1 = batch1['image'].to(device)
             images2 = batch2['image'].to(device)
-            fid_real_features.append(get_features(images1, feature_extractor))
-            fid_fake_features.append(get_features(images2, feature_extractor))
+            fid_real_features.append(feature_extractor(images1))
+            fid_fake_features.append(feature_extractor(images2))
 
     fid_real_features = torch.cat(fid_real_features, dim=0)
     fid_fake_features = torch.cat(fid_fake_features, dim=0)
@@ -162,4 +177,4 @@ if __name__ == "__main__":
     real_dataset = load_pickled_dataset(real_dataset_path)
     synthetic_dataset = load_pickled_dataset(synthetic_dataset_path)
 
-    metrics = compute_metrics(real_dataset, synthetic_dataset)
+    metrics = compute_metrics(real_dataset, real_dataset)
